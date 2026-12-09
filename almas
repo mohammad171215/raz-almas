@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راز الماس 💎</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Tahoma,sans-serif;
+ background:linear-gradient(145deg,#101d38,#243c64);
+ color:white;text-align:center;padding:20px;
+}
+.container{
+ max-width:440px;margin:auto;
+ background:#172b49;padding:20px;
+ border-radius:24px;box-shadow:0 10px 35px #0007;
+}
+h1{color:#ffd65a;font-size:30px}
+.info{display:flex;justify-content:space-around;margin:18px 0}
+.info div{background:#294668;padding:12px;border-radius:12px}
+#board{
+ display:grid;grid-template-columns:repeat(5,1fr);
+ gap:7px;margin:20px auto;
+}
+.cell{
+ aspect-ratio:1;border:0;border-radius:12px;
+ background:#42658a;font-size:30px;
+ display:flex;align-items:center;justify-content:center;
+ cursor:pointer;transition:.15s;
+}
+.cell:active{transform:scale(.9)}
+.player{background:#3bba8b;animation:pop .25s}
+.bomb{background:#a92c36}
+.treasure{background:#e5b83d}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+.controls{display:grid;gap:8px;justify-content:center}
+.controls div{display:flex;gap:8px;justify-content:center}
+button{
+ border:0;border-radius:12px;padding:13px 20px;
+ background:#f3bd43;color:#17243b;
+ font-size:17px;font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.35;cursor:not-allowed}
+.message{
+ margin:15px 0;padding:17px;border-radius:15px;
+ background:#294668;font-size:19px;line-height:2;
+}
+.hidden{display:none}
+.secondary{background:#52718f;color:white}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>💎 راز الماس</h1>
+<p>به دنیای ماجراجویی خوش آمدی!</p>
+
+<div class="info">
+ <div>مرحله<br><b id="level">۱ / ۱۰</b></div>
+ <div>حرکت‌ها<br><b id="moves">۰</b></div>
+</div>
+
+<div id="board"></div>
+
+<div class="controls" id="controls">
+ <div><button onclick="move(-5)">⬆️</button></div>
+ <div>
+  <button onclick="move(-1)">⬅️</button>
+  <button onclick="move(1)">➡️</button>
+ </div>
+ <div><button onclick="move(5)">⬇️</button></div>
+</div>
+
+<div id="message" class="message">
+ 🧍 آدمک را حرکت بده و الماس را پیدا کن!
+</div>
+
+<button class="secondary" onclick="restart()">🔄 شروع مجدد</button>
+<button class="secondary" onclick="toggleSound()" id="soundBtn">🔊 صدا روشن</button>
+</div>
+
+<script>
+const levels=[
+ [6,8,12,16],
+ [2,7,11,17,21],
+ [1,6,13,18,22],
+ [3,8,11,16,21],
+ [2,6,12,17,23],
+ [1,7,13,16,22],
+ [4,8,11,18,21],
+ [2,7,12,16,19,22],
+ [1,6,11,17,20,23],
+ [3,7,11,13,17,21,23]
+];
+
+let level=0;
+let position=0;
+let moves=0;
+let finished=false;
+let dead=false;
+let sound=true;
+
+const board=document.getElementById("board");
+const message=document.getElementById("message");
+
+function beep(freq,duration){
+ if(!sound)return;
+ try{
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const osc=ctx.createOscillator();
+  const gain=ctx.createGain();
+  osc.frequency.value=freq;
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.value=.08;
+  osc.start();
+  osc.stop(ctx.currentTime+duration);
+ }catch(e){}
+}
+
+function render(){
+ board.innerHTML="";
+ for(let i=0;i<25;i++){
+  const cell=document.createElement("div");
+  cell.className="cell";
+
+  if(position===i){
+   cell.textContent=dead?"💥":"🧍";
+   cell.classList.add("player");
+  }else if(i===24){
+   cell.textContent="💎";
+   cell.classList.add("treasure");
+  }else if(dead&&levels[level].includes(i)){
+   cell.textContent="💣";
+   cell.classList.add("bomb");
+  }else{
+   cell.textContent="🌿";
+  }
+  board.appendChild(cell);
+ }
+ document.getElementById("level").textContent=
+  (level+1)+" / ۱۰";
+ document.getElementById("moves").textContent=moves;
+}
+
+function move(step){
+ if(finished||dead)return;
+
+ let next=position+step;
+
+ if(next<0||next>24)return;
+ if(step===1&&position%5===4)return;
+ if(step===-1&&position%5===0)return;
+
+ position=next;
+ moves++;
+
+ if(levels[level].includes(position)){
+  dead=true;
+  message.innerHTML="💥 تله بود!<br>به بمب برخورد کردی!";
+  beep(100,.6);
+ }else if(position===24){
+  finished=true;
+  beep(700,.2);
+  setTimeout(()=>beep(900,.3),200);
+
+  if(level===9){
+   message.innerHTML="🏆 تبریک!<br>تمام ۱۰ مرحله را فتح کردی!";
+   addButton("🎉 بازی دوباره","restart");
+  }else{
+   message.innerHTML="🏆 مرحله با موفقیت تمام شد!";
+   addButton("مرحله بعدی ⏭️","nextLevel");
+  }
+ }else{
+  beep(350,.07);
+  message.textContent="آفرین! مسیرت را ادامه بده.";
+ }
+
+ render();
+}
+
+function addButton(label,action){
+ const btn=document.createElement("button");
+ btn.textContent=label;
+ btn.style.marginTop="12px";
+ btn.onclick=()=>window[action]();
+ message.appendChild(document.createElement("br"));
+ message.appendChild(btn);
+}
+
+function restart(){
+ position=0;
+ moves=0;
+ dead=false;
+ finished=false;
+ message.textContent="🧍 دوباره تلاش کن و الماس را پیدا کن!";
+ render();
+}
+
+function nextLevel(){
+ level++;
+ position=0;
+ moves=0;
+ dead=false;
+ finished=false;
+ message.textContent="🌟 مرحله جدید شروع شد!";
+ render();
+}
+
+function toggleSound(){
+ sound=!sound;
+ document.getElementById("soundBtn").textContent=
+ sound?"🔊 صدا روشن":"🔇 صدا خاموش";
+}
+
+document.addEventListener("keydown",e=>{
+ const keys={
+ ArrowUp:-5,ArrowDown:5,
+ ArrowLeft:-1,ArrowRight:1
+ };
+ if(keys[e.key]!==undefined)move(keys[e.key]);
+});
+
+render();
+</script>
+</body>
+</html>
